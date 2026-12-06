@@ -8,7 +8,13 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(RegistroPlugin.class);
-        registerPlugin(WidgetHorarioPlugin.class);   // antes de super.onCreate: ahí arranca el puente
+        registerPlugin(WidgetHorarioPlugin.class);
         super.onCreate(savedInstanceState);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        Actualizador.revisar(this, "cecyte");
     }
 }

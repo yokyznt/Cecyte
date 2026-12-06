@@ -10,7 +10,7 @@ const { spawnSync } = require('child_process');
 
 const RAIZ = path.join(__dirname, '..');
 const APK = JSON.parse(fs.readFileSync(path.join(RAIZ, 'config', 'apk.json'), 'utf8'));
-const ENTREGA = path.join(os.homedir(), 'Trabajos', 'APKs', 'CECyTE-APK');
+const ENTREGA = [path.join('D:', path.sep, 'Trabajos', 'APKs', 'CECyTE-APK'), path.join(os.homedir(), 'Trabajos', 'APKs', 'CECyTE-APK')].find(d => fs.existsSync(path.join(d, 'llaves'))) || path.join(os.homedir(), 'Trabajos', 'APKs', 'CECyTE-APK');
 const PROPS = path.join(ENTREGA, 'llaves', 'keystore.properties');
 const debug = process.argv.includes('--debug');
 
