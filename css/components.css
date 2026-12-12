@@ -643,3 +643,10 @@ html[data-tema-modo="claro"] .theme-btn__sol, html[data-tema-modo="oscuro"] .the
 .anuncio__fecha { display: block; margin-top: 6px; color: var(--ink-3); }
 .maestro-lista { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .maestro-dia--hoy .panel__sub { color: var(--green-800); }
+
+.mover-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mover-min { display: flex; gap: 6px; align-items: center; }
+.mover-min .input { flex: 1; min-width: 0; text-align: center; }
+.mover-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.mover-acc .btn { flex: 1 1 180px; }
+@media (max-width: 420px) { .mover-fila { grid-template-columns: 1fr; } }

@@ -277,8 +277,58 @@ function esp32SinSenal(lastSeen, ahora, minutos = 15) {
     return !lastSeen || ahora - lastSeen > minutos * 60000;
 }
 
+function sumarMinutos(hora, min) {
+    const [h, m] = hora.split(':').map(Number);
+    const t = h * 60 + m + min;
+    if (t < 0 || t > 23 * 60 + 59) return null;
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+
+function horasBaseDelDia(bell, fecha) {
+    if ((bell.specials || {})[fecha]) return bell.specials[fecha];
+    if ((bell.offDates || []).includes(fecha)) return null;
+    const dia = new Date(fecha + 'T12:00:00Z').getUTCDay();
+    return (bell.days || []).includes(dia) ? (bell.times || []) : null;
+}
+
+function especialesConMovidas(bell, hoy) {
+    const out = { ...(bell.specials || {}) };
+    for (const [fecha, mapa] of Object.entries(bell.moves || {})) {
+        if (fecha < hoy) continue;
+        const base = horasBaseDelDia(bell, fecha);
+        if (!base) continue;
+        const horas = base.map(t => (Object.prototype.hasOwnProperty.call(mapa, t) ? mapa[t] : t)).filter(Boolean);
+        out[fecha] = [...new Set(horas)].sort().slice(0, 16);
+    }
+    const fechas = Object.keys(out).sort();
+    const orden = [...fechas.filter(f => f >= hoy), ...fechas.filter(f => f < hoy)].slice(0, 8);
+    return Object.fromEntries(orden.map(f => [f, out[f]]));
+}
+
+function moverTimbradas(bell, fecha, desde, { minutos = 0, hacia = null, quitar = false, ahora = null } = {}) {
+    const base = horasBaseDelDia(bell, fecha);
+    if (!base || !base.length) return { error: 'Ese día no suena el timbre.' };
+    const mapa = { ...((bell.moves || {})[fecha] || {}) };
+    const actual = t => (Object.prototype.hasOwnProperty.call(mapa, t) ? mapa[t] : t);
+    const objetivo = desde === '*' ? base.filter(t => actual(t) && (!ahora || actual(t) > ahora)) : [desde];
+    if (!objetivo.length) return { error: 'Ya no quedan timbradas ese día.' };
+    if (desde !== '*' && !base.includes(desde)) return { error: 'Esa hora no está en el timbre de ese día.' };
+    for (const t of objetivo) {
+        let nueva;
+        if (quitar) nueva = '';
+        else if (hacia && desde !== '*') nueva = hacia;
+        else nueva = actual(t) ? sumarMinutos(actual(t), minutos) : sumarMinutos(t, minutos);
+        if (nueva === null) return { error: 'La hora nueva se sale del día.' };
+        if (nueva === t) delete mapa[t]; else mapa[t] = nueva;
+    }
+    const moves = { ...(bell.moves || {}) };
+    if (Object.keys(mapa).length) moves[fecha] = mapa; else delete moves[fecha];
+    if (Object.keys(moves).length > 4) return { error: 'Máximo 4 días con cambios de una sola vez.' };
+    return { moves };
+}
+
 if (typeof module !== 'undefined') {
-    module.exports = { esp32SinSenal, arrastrarSeleccion, resumenDeAudio, normalizarRitmo, intervalosARitmo, golpesAIntervalos, detectarGolpes, detectarSostenido, audioARitmo, parseMidi, midiARitmo, toquesARitmo, ritmoDeTexto, ritmoACodigo };
+    module.exports = { sumarMinutos, horasBaseDelDia, especialesConMovidas, moverTimbradas, esp32SinSenal, arrastrarSeleccion, resumenDeAudio, normalizarRitmo, intervalosARitmo, golpesAIntervalos, detectarGolpes, detectarSostenido, audioARitmo, parseMidi, midiARitmo, toquesARitmo, ritmoDeTexto, ritmoACodigo };
 }
 
 // ---------- Interfaz ----------
