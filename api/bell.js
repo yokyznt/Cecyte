@@ -14,7 +14,7 @@
 //                                 s=1  "aquí estoy" (cada ~30 s) + v=versión de firmware, rs=señal WiFi, t=hora del ESP32 (epoch)
 //                                 ev=  toques que acaba de hacer, ej. "1760000000:P,1760000300:M" (P=programado, M=manual)
 // GET  (con sesión de admin)  -> responde JSON con la configuración, estado del ESP32 e historial.
-// POST { action: 'save', times, days, rhythm, rhythms, offDates, specials } -> solo admin.
+// POST { action: 'save', times, days, rhythm, rhythms, offDates, specials, moves } -> solo admin.
 // POST { action: 'ring' }                                                  -> solo admin, "toca el timbre ahora".
 //
 // El ESP32 no puede recibir órdenes desde Internet (está detrás del router),
@@ -24,6 +24,7 @@ import { createHash } from 'node:crypto';
 import { kv } from '@vercel/kv';
 import { exigir } from '../lib/admins.js';
 import { cors } from '../lib/cors.js';
+import { especialesConMovidas, limpiarMovidas, hoyMx } from '../lib/movidas.js';
 
 const BELL_KEY = 'cecyte_bell';
 const SEEN_KEY = 'cecyte_bell_seen';
@@ -54,6 +55,7 @@ const DEFAULT_BELL = {
     rhythms: {},
     offDates: [],
     specials: {},
+    moves: {},
     ringId: '0'
 };
 
@@ -81,7 +83,7 @@ async function getBell() {
 // Texto para el ESP32 (ver arriba)
 function deviceText(bell, fw) {
     const rhythms = Object.entries(bell.rhythms || {}).map(([t, r]) => `${t}=${r.join(',')}`).join(';');
-    const specials = Object.entries(bell.specials || {}).map(([d, ts]) => `${compact(d)}=${ts.join(',')}`).join(';');
+    const specials = Object.entries(especialesConMovidas(bell, hoyMx())).map(([d, ts]) => `${compact(d)}=${ts.join(',')}`).join(';');
     return [
         bell.ringId,
         bell.duration,
@@ -191,7 +193,7 @@ export default async function handler(req, res) {
             }
 
             if (body.action === 'save') {
-                const { times, days, rhythm, rhythms, offDates, specials } = body;
+                const { times, days, rhythm, rhythms, offDates, specials, moves } = body;
 
                 if (!Array.isArray(times) || times.length > 40 || !times.every(t => TIME_RE.test(t))) {
                     return res.status(400).json({ error: 'Horas inválidas (formato HH:MM).' });
@@ -233,6 +235,14 @@ export default async function handler(req, res) {
                         return res.status(400).json({ error: `Horarios especiales inválidos (máximo ${MAX_SPECIALS} días y ${MAX_SPECIAL_TIMES} horas por día).` });
                     }
                     bell.specials = Object.fromEntries(entries.map(([d, ts]) => [d, [...new Set(ts)].sort()]).sort());
+                }
+
+                if (moves !== undefined) {
+                    const limpias = limpiarMovidas(moves, hoyMx(), validDate);
+                    if (!limpias) return res.status(400).json({ error: 'Cambios de una sola vez inválidos (máximo 4 días y 16 horas por día).' });
+                    bell.moves = limpias;
+                } else {
+                    bell.moves = limpiarMovidas(bell.moves || {}, hoyMx(), validDate) || {};
                 }
 
                 bell.times = cleanTimes;

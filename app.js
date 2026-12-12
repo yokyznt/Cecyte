@@ -1385,7 +1385,7 @@ async function importSchedule() {
 // ==================== Timbre escolar (ESP32) ====================
 // El ESP32 le pregunta a /api/bell cada ~5s por las horas, el ritmo y si hay un "tocar ahora".
 // Aqui solo editamos esa configuracion y mostramos si el ESP32 esta en linea.
-let bellConfig = { times: [], rhythm: [], rhythms: {}, offDates: [], specials: {}, log: [], fw: null, days: [1, 2, 3, 4, 5], lastSeen: null, serverNow: 0 };
+let bellConfig = { times: [], rhythm: [], rhythms: {}, offDates: [], specials: {}, moves: {}, log: [], fw: null, days: [1, 2, 3, 4, 5], lastSeen: null, serverNow: 0 };
 
 async function loadBell(fromPoll = false) {
     if (!isAdminLoggedIn) return;
@@ -1489,7 +1489,7 @@ async function saveBell(msgId = 'bell-save-msg') {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
-            body: JSON.stringify({ action: 'save', times: bellConfig.times, days, rhythm: bellConfig.rhythm, rhythms: bellConfig.rhythms, offDates: bellConfig.offDates, specials: bellConfig.specials })
+            body: JSON.stringify({ action: 'save', times: bellConfig.times, days, rhythm: bellConfig.rhythm, rhythms: bellConfig.rhythms, offDates: bellConfig.offDates, specials: bellConfig.specials, moves: bellConfig.moves || {} })
         });
 
         if (res.status === 401) {
