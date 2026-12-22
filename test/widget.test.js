@@ -48,7 +48,7 @@ const res = 'android/app/src/main/res/';
         assert(w.includes('R.id.' + id) && grande.includes('@+id/' + id), 'id ' + id);
     }
     for (const id of ['w_raiz', 'w_ahora', 'w_ahora_det']) assert(chico.includes('@+id/' + id), 'id chico ' + id);
-    assert(/registerPlugin\(WidgetHorarioPlugin\.class\);\s*\/\/[^\n]*\n\s*super\.onCreate/.test(leer(java + 'MainActivity.java')), 'plugin registrado antes de super.onCreate');
+    assert(/registerPlugin\(WidgetHorarioPlugin\.class\);\s*(\/\/[^\n]*\n\s*)?super\.onCreate/.test(leer(java + 'MainActivity.java')), 'plugin registrado antes de super.onCreate');
     assert(leer('android/app/build.gradle').includes('androidx.work:work-runtime'), 'dependencia de WorkManager');
 }
 

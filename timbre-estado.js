@@ -67,6 +67,108 @@ function removeSpecial(d) {
     renderBellExtras();
 }
 
+function movFecha() {
+    const f = $r('bell-move-date');
+    if (!f.value) f.value = hoyLocal();
+    return f.value;
+}
+
+function movMsg(texto, tipo = '') {
+    const m = $r('bell-move-msg');
+    m.className = 'msg' + (tipo ? ` msg--${tipo}` : '');
+    m.innerText = texto;
+}
+
+function renderMovidas() {
+    if (!$r('bell-move-from')) return;
+    const fecha = movFecha();
+    const base = horasBaseDelDia(bellConfig, fecha) || [];
+    const mapa = (bellConfig.moves || {})[fecha] || {};
+    const sel = $r('bell-move-from');
+    const previa = sel.value;
+    sel.innerHTML = '<option value="*">Todas las que faltan</option>' + base.map(t => {
+        const ya = Object.prototype.hasOwnProperty.call(mapa, t) ? (mapa[t] ? ` → ${mapa[t]}` : ' (no suena)') : '';
+        return `<option value="${esc(t)}">${esc(t)}${ya}</option>`;
+    }).join('');
+    sel.value = [...sel.options].some(o => o.value === previa) ? previa : (base.find(t => fecha !== hoyLocal() || t > horaAhora()) || '*');
+    $r('bell-move-from').disabled = !base.length;
+    const items = Object.entries(bellConfig.moves || {}).sort().flatMap(([f, m]) => Object.entries(m).map(([a, b]) => `${f}|${a}`));
+    $r('bell-move-list').innerHTML = chipList(items, 'quitarMovida', k => {
+        const [f, a] = k.split('|');
+        const b = bellConfig.moves[f][a];
+        return `${esc(fechaLinda(f))}: ${esc(a)} ${b ? '→ ' + esc(b) : 'no suena'}`;
+    }) || '<span class="chips__empty">No hay cambios de una sola vez.</span>';
+    if (!base.length) movMsg('Ese día no suena el timbre.', 'err');
+}
+
+function horaAhora() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function movSumar(min) {
+    const campo = $r('bell-move-min');
+    campo.value = (Number(campo.value) || 0) + min;
+    const desde = $r('bell-move-from').value;
+    if (desde !== '*') {
+        const mapa = (bellConfig.moves || {})[movFecha()] || {};
+        const nueva = sumarMinutos(mapa[desde] || desde, Number(campo.value));
+        $r('bell-move-to').value = nueva || '';
+    }
+}
+
+async function aplicarMovida(quitar = false) {
+    const fecha = movFecha();
+    const desde = $r('bell-move-from').value;
+    const minutos = Number($r('bell-move-min').value) || 0;
+    const hacia = $r('bell-move-to').value || null;
+    if (!quitar && !minutos && !(hacia && desde !== '*')) { movMsg('Elige cuántos minutos moverla o la hora nueva.', 'err'); return; }
+    const r = moverTimbradas(bellConfig, fecha, desde, { minutos: hacia && desde !== '*' ? 0 : minutos, hacia, quitar, ahora: fecha === hoyLocal() ? horaAhora() : null });
+    if (r.error) { movMsg(r.error, 'err'); return; }
+    bellConfig.moves = r.moves;
+    $r('bell-move-min').value = '';
+    $r('bell-move-to').value = '';
+    renderMovidas();
+    movMsg('Guardando...');
+    await guardarMovidas('Listo. Solo aplica ese día; después el timbre vuelve a su horario normal.');
+}
+
+const MOV_PEND = 'cecyte_movidas_pendiente';
+
+async function guardarMovidas(textoOk) {
+    if (await saveBell('bell-move-msg')) {
+        localStorage.removeItem(MOV_PEND);
+        movMsg(textoOk, 'ok');
+        return true;
+    }
+    if (!bellConfig.localKey) return false;
+    try {
+        await pedirAlTimbre('/config?t=' + Math.floor(Date.now() / 1000), 'POST', textoParaTimbre(bellConfig));
+        localStorage.setItem(MOV_PEND, JSON.stringify(bellConfig.moves || {}));
+        movMsg('Sin Internet: se mandó directo al timbre. Se sube a la página cuando vuelva el Internet.', 'ok');
+        return true;
+    } catch (e) { return false; }
+}
+
+async function subirMovidasPendientes() {
+    const p = localStorage.getItem(MOV_PEND);
+    if (!p || !isAdminLoggedIn) return;
+    try { bellConfig.moves = JSON.parse(p) || {}; } catch (e) { localStorage.removeItem(MOV_PEND); return; }
+    if (await saveBell('bell-move-msg')) localStorage.removeItem(MOV_PEND);
+}
+
+if (typeof window !== 'undefined') window.addEventListener('online', () => setTimeout(subirMovidasPendientes, 2000));
+
+async function quitarMovida(k) {
+    const [f, a] = k.split('|');
+    const { [a]: _q, ...resto } = bellConfig.moves[f] || {};
+    const moves = { ...bellConfig.moves };
+    if (Object.keys(resto).length) moves[f] = resto; else delete moves[f];
+    bellConfig.moves = moves;
+    renderMovidas();
+    await guardarMovidas('Esa timbrada vuelve a su hora normal.');
+}
+
 // ----- Ritmo propio para una hora (ej. el recreo) -----
 
 function setOverride() {
@@ -121,6 +223,7 @@ function renderBellExtras() {
     $r('rhythm-ovr-list').innerHTML = chipList(horas, 'removeOverride', h => `<button type="button" class="chip__link" data-k="${esc(h)}" onclick="cargarOverride(this.dataset.k)" title="Cargar para editar">${esc(h)} · ${(bellConfig.rhythms[h].length + 1) / 2} toques</button>`)
         || '<span class="chips__empty">Todas las horas usan el ritmo normal.</span>';
 
+    renderMovidas();
     renderEstado();
 }
 
@@ -299,7 +402,7 @@ function textoParaTimbre(b) {
         (b.rhythm || []).join(','),
         Object.entries(b.rhythms || {}).map(([t, r]) => `${t}=${r.join(',')}`).join(';'),
         (b.offDates || []).map(compacta).join(','),
-        Object.entries(b.specials || {}).map(([d, ts]) => `${compacta(d)}=${ts.join(',')}`).join(';'),
+        Object.entries(especialesConMovidas(b, hoyLocal())).map(([d, ts]) => `${compacta(d)}=${ts.join(',')}`).join(';'),
         ''
     ].join('\n');
 }

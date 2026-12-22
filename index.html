@@ -539,6 +539,35 @@
                                     <p id="bell-ring-msg" class="msg" role="status" style="margin-top:8px"></p>
                                 </div>
                                 <div class="rb-ops">
+                                    <details class="rb-op rb-op--mover" open>
+                                        <summary><span class="rb-op__t">Mover una timbrada</span><span class="rb-op__r">Solo esa vez: retrasar, adelantar o quitar</span></summary>
+                                        <div class="rb-op__c">
+                                            <p class="hint">Cambia la hora de un toque solo ese día. La hora de antes ya no suena y al día siguiente todo vuelve a lo normal.</p>
+                                            <div id="bell-move-list" class="chips"></div>
+                                            <div class="stack">
+                                                <div class="mover-fila">
+                                                    <label class="field"><span class="field__label">Día</span><input type="date" id="bell-move-date" class="input" onchange="renderMovidas()"></label>
+                                                    <label class="field"><span class="field__label">Timbrada</span><select id="bell-move-from" class="select" onchange="document.getElementById('bell-move-min').value='';document.getElementById('bell-move-to').value=''"></select></label>
+                                                </div>
+                                                <div class="field">
+                                                    <span class="field__label">Retrasar (+) o adelantar (−) minutos</span>
+                                                    <div class="mover-min">
+                                                        <button type="button" class="btn btn--secondary btn--sm" onclick="movSumar(-5)">−5</button>
+                                                        <button type="button" class="btn btn--secondary btn--sm" onclick="movSumar(-1)">−1</button>
+                                                        <input type="number" id="bell-move-min" class="input" inputmode="numeric" placeholder="0" aria-label="Minutos">
+                                                        <button type="button" class="btn btn--secondary btn--sm" onclick="movSumar(1)">+1</button>
+                                                        <button type="button" class="btn btn--secondary btn--sm" onclick="movSumar(5)">+5</button>
+                                                    </div>
+                                                </div>
+                                                <label class="field"><span class="field__label">O a una hora exacta</span><input type="time" id="bell-move-to" class="input"></label>
+                                                <div class="mover-acc">
+                                                    <button type="button" onclick="aplicarMovida()" class="btn btn--primary">Mover solo esta vez</button>
+                                                    <button type="button" onclick="aplicarMovida(true)" class="btn btn--secondary">Que no suene esta vez</button>
+                                                </div>
+                                                <p id="bell-move-msg" class="msg" role="status"></p>
+                                            </div>
+                                        </div>
+                                    </details>
                                     <details class="rb-op" open>
                                         <summary><span class="rb-op__t">Horas y días</span><span class="rb-op__r">Cuándo suena el timbre</span></summary>
                                         <div class="rb-op__c">

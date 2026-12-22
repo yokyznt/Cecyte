@@ -21,6 +21,24 @@ assert(enorme.reduce((a, b) => a + b, 0) <= 30000);
 // 3) Toques grabados: apretado 200, suelto 300, apretado 150
 assert.deepStrictEqual(T.toquesARitmo([{ down: 1000, up: 1200 }, { down: 1500, up: 1650 }]), [200, 300, 150]);
 
+{
+    const b = { times: ['07:00', '10:00', '12:00'], days: [1, 2, 3, 4, 5], offDates: ['2026-12-25'], specials: {}, moves: {} };
+    assert.strictEqual(T.sumarMinutos('10:00', 15), '10:15');
+    assert.strictEqual(T.sumarMinutos('00:03', -5), null);
+    let r = T.moverTimbradas(b, '2026-12-14', '10:00', { hacia: '10:20' });
+    assert.deepStrictEqual(r.moves, { '2026-12-14': { '10:00': '10:20' } });
+    b.moves = r.moves;
+    assert.deepStrictEqual(T.especialesConMovidas(b, '2026-12-14'), { '2026-12-14': ['07:00', '10:20', '12:00'] });
+    assert.deepStrictEqual(T.especialesConMovidas(b, '2026-12-15'), {});
+    r = T.moverTimbradas(b, '2026-12-14', '*', { minutos: -5, ahora: '09:00' });
+    assert.deepStrictEqual(r.moves['2026-12-14'], { '10:00': '10:15', '12:00': '11:55' });
+    r = T.moverTimbradas(b, '2026-12-14', '07:00', { quitar: true });
+    assert.deepStrictEqual(T.especialesConMovidas({ ...b, moves: r.moves }, '2026-12-14')['2026-12-14'], ['10:20', '12:00']);
+    assert.ok(T.moverTimbradas(b, '2026-12-13', '10:00', { hacia: '10:05' }).error);
+    assert.ok(T.moverTimbradas(b, '2026-12-25', '10:00', { hacia: '10:05' }).error);
+    assert.deepStrictEqual(T.moverTimbradas(b, '2026-12-14', '10:00', { hacia: '10:00' }).moves, {});
+}
+
 // 3b) Alerta de ESP32 sin señal: solo en horario escolar (lun-vie 07:00-15:00) y tras 15 min callado
 {
     const lun = (h, m) => new Date(2026, 9, 12, h, m).getTime();      // lunes 12-oct-2026, hora local

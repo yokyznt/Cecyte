@@ -90,6 +90,22 @@ assert.strictEqual((await save({ rhythm: [10] })).status, 400);
 assert.strictEqual((await save({ offDates: ['2026-02-31'] })).status, 400);
 assert.strictEqual((await save({ rhythms: { '09:15': new Array(41).fill(100) } })).status, 400);
 assert.strictEqual((await save({ specials: { '2026-10-20': ['25:00'] } })).status, 400);
+{
+    const { hoyMx } = await import(root + 'lib/movidas.js');
+    const hoy = hoyMx();
+    const dia = new Date(hoy + 'T12:00:00Z').getUTCDay();
+    r = await save({ days: [dia], specials: {}, moves: { [hoy]: { '09:15': '09:25', '07:00': '' }, '2020-01-01': { '07:00': '07:05' } } });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+    assert.deepStrictEqual(r.body.moves, { [hoy]: { '07:00': '', '09:15': '09:25' } });
+    lines = (await call(bell, { query: { key: 'llave-de-prueba' } })).body.split('\n');
+    assert.strictEqual(lines[3], '07:00,09:15');
+    assert.strictEqual(lines[7], `${hoy.replace(/-/g, '')}=09:25`);
+    assert.strictEqual((await save({ moves: { [hoy]: { '09:15': '9:99' } } })).status, 400);
+    assert.strictEqual((await save({ moves: [] })).status, 400);
+    r = await save({ days: [1, 2, 3, 4, 5], specials: {}, moves: {} });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual((await call(bell, { query: { key: 'llave-de-prueba' } })).body.split('\n')[7], '');
+}
 assert.strictEqual((await call(bell, { method: 'POST', body: { action: 'save' } })).status, 401);
 
 const wifi = networks => call(bell, { method: 'POST', headers: adminCookie, body: { action: 'wifi', networks } });
